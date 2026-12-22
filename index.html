@@ -17,7 +17,8 @@ button:not(.magic):active{transform:scale(.96)}
 button:focus-visible,textarea:focus-visible{outline:2px solid #ecb85a;outline-offset:3px}
 button:disabled{cursor:wait;opacity:.6}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
-[hidden],body.gift .edit-only,body:not(.gift) .read-only{display:none!important}
+[hidden],body.gift .edit-only{display:none!important}
+body.gift .dock:has(#shuffle[hidden]){visibility:hidden;pointer-events:none}
 #stage,.scene,.shade,#air,#hung,#photos{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;user-select:none}
 #stage{isolation:isolate;touch-action:manipulation;background:radial-gradient(ellipse at 50% 73%,#164277,#03163a 73%);--s:1px;--px:0;--py:0}
 #painting{position:absolute;display:block;user-select:none;pointer-events:none}
@@ -265,7 +266,6 @@ h2{margin:11px 0 20px;font:normal 24px var(--serif)}
     <button id="write" class="edit-only"><svg><use href="#i-mail"></use></svg>写祝福</button>
     <span class="divide edit-only"></span>
     <button id="export" class="edit-only"><svg><use href="#i-down"></use></svg>保存贺卡</button>
-    <button class="primary read-only" id="read"><svg><use href="#i-mail"></use></svg>拆开来信</button>
 
   </div>
   <input id="pick" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" multiple="" hidden="">
@@ -850,8 +850,11 @@ function hang(){
   [...$('photos').children].forEach((b,i)=>position(b,layout.slots[i],phone?70:44));
 }
 function resize(){
-  W=stage.clientWidth;H=stage.clientHeight;
-  if(!W||!H)return;
+  // Chrome sometimes starts background tabs without a measured viewport.
+  // Provide geometry for the controls until the first actual layout.
+  const width=stage.clientWidth||window.innerWidth,height=stage.clientHeight||window.innerHeight;
+  if(layout&&(!width||!height))return;
+  W=width||1024;H=height||768;
   const ratio=W/H;
   phone=ratio<=.548;
   fit=!phone&&ratio<1.235;
@@ -1605,7 +1608,7 @@ function openLetter(){
     reading=false;if(!document.querySelector('dialog[open]'))presentLetter();
   },reduced?5:740);
 }
-$('star').onclick=$('read').onclick=openLetter;
+$('star').onclick=openLetter;
 function connect(){
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open('winter-lantern-card-fjyw',1);
@@ -1746,7 +1749,7 @@ function resizeFile(file){
 }
 function lock(v){
   busy=v;
-  for(const id of ['add','export','write','shuffle','star','read','replaceTrack'])$(id).disabled=v;
+  for(const id of ['add','export','write','shuffle','star','replaceTrack'])$(id).disabled=v;
 }
 $('add').onclick=()=>{
   if(pictures.length>=limit){
@@ -1902,6 +1905,9 @@ async function init(){
   lock(true);if(packaged)document.body.classList.add('gift');
   prepareGreeting();
   addTargets();updateSnow();resize();window.addEventListener('resize',resize);
+  if(window.ResizeObserver)new ResizeObserver(()=>{
+    if(stage.clientWidth&&stage.clientHeight&&(stage.clientWidth!==W||stage.clientHeight!==H))resize();
+  }).observe(stage);
   requestAnimationFrame(loop);
   let state=packaged;
   if(!packaged){
